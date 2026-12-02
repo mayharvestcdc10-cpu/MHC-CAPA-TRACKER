@@ -163,6 +163,7 @@ textarea.rc-ta{min-height:52px}
       <label>Severity<select name="sev"><option>Critical</option><option selected>Major</option><option>Minor</option><option>Observation</option></select></label>
       <label class="full">Clause #<input name="clause" placeholder="e.g. Clause 7.2 / 1.0 Personnel Training / ISO 22000 8.5"></label>
       <label class="full">Finding<textarea name="finding" required></textarea></label>
+      <label class="full">Correction (immediate action / containment)<textarea name="correction" placeholder="Immediate action taken to address or contain the finding..."></textarea></label>
       <div class="full vh">Root Cause Analysis (MAN / METHOD / MACHINE / MATERIALS / ENVIRONMENT / TIME)</div>
       <label>MAN<textarea class="rc-ta" name="rc_man" placeholder="People, training, competency, supervision..."></textarea></label>
       <label>METHOD<textarea class="rc-ta" name="rc_method" placeholder="Procedure, SOP, KWI, process flow..."></textarea></label>
@@ -238,7 +239,7 @@ function render(){
         crit=D.filter(c=>c.status!=="Closed"&&c.sev==="Critical").length;
   $("flags").innerHTML=`<span><strong>${od}</strong> overdue</span><span><strong style="color:var(--prog)">${soon}</strong> due within 7 days</span><span><strong>${crit}</strong> critical still open</span><span>${D.length} total</span>`;
   const list=D.filter(c=>(!stage||c.status===stage)&&(!fa||c.audit===fa)&&(!fs||c.sev===fs)&&
-    (!q||[c.id,c.clause,c.finding,c.audit,c.owner,c.root,c.rc_man,c.rc_method,c.rc_machine,c.rc_materials,c.rc_env,c.rc_time].join(" ").toLowerCase().includes(q)))
+    (!q||[c.id,c.clause,c.finding,c.correction,c.audit,c.owner,c.root,c.rc_man,c.rc_method,c.rc_machine,c.rc_materials,c.rc_env,c.rc_time].join(" ").toLowerCase().includes(q)))
     .sort((a,b)=>(a.status==="Closed")-(b.status==="Closed")||a.due.localeCompare(b.due));
   $("rows").innerHTML=list.length?list.map(c=>`<tr>
     <td><strong>${esc(c.type)}</strong><small>${esc(c.audit)}</small></td>
@@ -320,7 +321,7 @@ $("dadd").onclick=()=>{
   dsave();renderDoc();fillDoc();
 };
 $("dhist").onclick=e=>{const b=e.target.closest("[data-rm]");if(!b)return;const n=+b.dataset.rm;if(confirm(`Remove revision ${pad(n)}? The code goes back to the previous revision.`)){doc.revs=doc.revs.filter(r=>r.rev!==n);dsave();renderDoc();fillDoc()}};
-const CSVCOLS=[["ID","id"],["Audit","audit"],["Audit type","type"],["Audit date","adate"],["Clause #","clause"],["Severity","sev"],["Finding","finding"],["Root cause - MAN","rc_man"],["Root cause - METHOD","rc_method"],["Root cause - MACHINE","rc_machine"],["Root cause - MATERIALS","rc_materials"],["Root cause - ENVIRONMENT","rc_env"],["Root cause - TIME","rc_time"],["Root cause (Summary)","root"],["Corrective action","corr"],["Preventive action","prev"],["Person responsible","owner"],["Due date","due"],["Status","status"],["Overdue",c=>late(c)?"Yes":"No"],["Effectiveness check date","echeck"],["Effectiveness evidence","evid"],["Verification status",c=>c.vstat||"Pending"],["Verification date","vdate"],["Verified by","vby"],["Document code",()=>doc.code],["Document revision",()=>pad(latest().rev)],["Downloaded on",()=>day(0)]];
+const CSVCOLS=[["ID","id"],["Audit","audit"],["Audit type","type"],["Audit date","adate"],["Clause #","clause"],["Severity","sev"],["Finding","finding"],["Correction","correction"],["Root cause - MAN","rc_man"],["Root cause - METHOD","rc_method"],["Root cause - MACHINE","rc_machine"],["Root cause - MATERIALS","rc_materials"],["Root cause - ENVIRONMENT","rc_env"],["Root cause - TIME","rc_time"],["Root cause (Summary)","root"],["Corrective action","corr"],["Preventive action","prev"],["Person responsible","owner"],["Due date","due"],["Status","status"],["Overdue",c=>late(c)?"Yes":"No"],["Effectiveness check date","echeck"],["Effectiveness evidence","evid"],["Verification status",c=>c.vstat||"Pending"],["Verification date","vdate"],["Verified by","vby"],["Document code",()=>doc.code],["Document revision",()=>pad(latest().rev)],["Downloaded on",()=>day(0)]];
 const cell=v=>{let s=String(v==null?"":v);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
 function buildCsv(){
   const rows=[CSVCOLS.map(c=>cell(c[0])).join(","),...data.map(r=>CSVCOLS.map(c=>cell(typeof c[1]==="function"?c[1](r):r[c[1]])).join(","))];
@@ -347,6 +348,7 @@ function openView(id){
       ${vbox("Due Date",`<span class="${late(c)?"late":""}">${esc(c.due||"—")}${late(c)?" (Overdue)":""}</span>`)}
       ${vbox("Clause #",esc(c.clause||"—"))}
       ${vbox("Finding",esc(c.finding||"—"),"full")}
+      ${vbox("Correction (Immediate Action)",esc(c.correction||"—"),"full")}
     </div>
     <div class="vh" style="margin:8px 0 8px">Root Cause Analysis</div>
     <div class="v-grid">
