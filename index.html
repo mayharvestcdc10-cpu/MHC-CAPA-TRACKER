@@ -41,7 +41,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .tools input,.tools select{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
 .tools input{flex:1;min-width:180px}
 .wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--card)}
-table{border-collapse:collapse;width:100%;min-width:820px}
+table{border-collapse:collapse;width:100%;min-width:720px}
 th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-weight:600;font-size:13px;color:var(--mut);background:var(--bg)}
 tr:last-child td{border-bottom:0}
@@ -62,6 +62,13 @@ textarea{min-height:64px;resize:vertical}
 textarea.rc-ta{min-height:52px}
 .rc-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .rc-chip{font-size:11px;padding:1px 6px;border-radius:4px;background:var(--bg);border:1px solid var(--line);color:var(--mut);font-weight:500}
+.v-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.v-box{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.v-box.full{grid-column:1/-1}
+.v-lbl{font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--mut);margin-bottom:4px}
+.v-val{white-space:pre-wrap;word-break:break-word}
+.v-sig{font:italic 600 17px "IBM Plex Serif",Georgia,serif}
+@media(max-width:600px){.v-grid{grid-template-columns:1fr}}
 .acts{display:flex;gap:8px;justify-content:space-between;margin-top:16px}
 @media(max-width:600px){.pipe{grid-template-columns:1fr 1fr}.stage:nth-child(2){border-right:0}.stage:nth-child(-n+2){border-bottom:1px solid var(--line)}.grid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -100,7 +107,7 @@ textarea.rc-ta{min-height:52px}
 </div>
 
 <div class="wrap"><table>
-  <thead><tr><th>ID</th><th>Clause #</th><th>Finding</th><th>Severity</th><th>Person responsible</th><th>Due</th><th>Status</th><th>Verification</th><th></th></tr></thead>
+  <thead><tr><th>Audit Type</th><th>ID</th><th>Clause #</th><th>Findings</th><th>Severity</th><th>Status</th><th></th></tr></thead>
   <tbody id="rows"></tbody>
 </table></div>
 <p class="sub" id="note"></p>
@@ -112,14 +119,14 @@ textarea.rc-ta{min-height:52px}
   <div class="wrap"><table style="min-width:700px"><thead><tr><th>Audit</th><th>Type</th><th>Findings</th><th>Open</th><th>Ongoing</th><th>Closed</th><th>Overdue</th><th>Progress</th></tr></thead><tbody id="srows"></tbody></table></div>
   <p class="sub">Ongoing means In progress or Effectiveness check.</p>
   <h2 class="sec">All findings</h2>
-  <div class="wrap"><table><thead><tr><th>ID</th><th>Audit</th><th>Clause #</th><th>Finding</th><th>Severity</th><th>Due</th><th>Status</th><th>Verification</th><th></th></tr></thead><tbody id="frows"></tbody></table></div>
+  <div class="wrap"><table><thead><tr><th>Audit Type</th><th>ID</th><th>Clause #</th><th>Findings</th><th>Severity</th><th>Status</th><th></th></tr></thead><tbody id="frows"></tbody></table></div>
 </section>
 
 <section id="mine" hidden>
   <div class="tools"><label style="display:flex;gap:8px;align-items:center">I am<select id="who" style="margin:0;width:auto;min-width:200px"></select></label></div>
   <div class="pipe" id="mpipe"></div>
   <div class="flags" id="mflags"></div>
-  <div class="wrap"><table><thead><tr><th>ID</th><th>Audit</th><th>Clause #</th><th>Finding</th><th>Severity</th><th>Due</th><th>Status</th><th>Verification</th><th></th></tr></thead><tbody id="mrows"></tbody></table></div>
+  <div class="wrap"><table><thead><tr><th>Audit Type</th><th>ID</th><th>Clause #</th><th>Findings</th><th>Severity</th><th>Status</th><th></th></tr></thead><tbody id="mrows"></tbody></table></div>
 </section>
 </main>
 
@@ -187,6 +194,16 @@ textarea.rc-ta{min-height:52px}
   </form>
 </dialog>
 
+<dialog id="vdlg">
+  <h2 id="vt">CAPA Details</h2>
+  <p class="sub" id="vsub" style="margin:-8px 0 14px"></p>
+  <div id="vbody"></div>
+  <div class="acts" style="justify-content:flex-end">
+    <button type="button" class="btn" id="vclose">Close</button>
+    <button type="button" class="btn pri" id="vedit">Edit CAPA</button>
+  </div>
+</dialog>
+
 <script>
 const KEY="capa-tracker-v1",STAGES=[["Open","--open"],["In progress","--prog"],["Effectiveness check","--eff"],["Closed","--done"]];
 const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
@@ -195,7 +212,7 @@ const seed=()=>[
  {id:"CAPA-002",audit:"Supplier audit: Northwind Parts",type:"Supplier",adate:day(-20),sev:"Minor",finding:"Incoming inspection checklist not signed on 3 of 20 sampled lots.",root:"",corr:"Retrain inspectors.",prev:"",owner:"J. Santos",due:day(21),status:"Open",echeck:"",evid:""},
  {id:"CAPA-003",audit:"Internal audit Q3",type:"Internal",adate:day(-70),sev:"Critical",finding:"Expired reagent used in release testing.",root:"FEFO rule not enforced in the lab store.",corr:"Retest affected lots with valid reagent.",prev:"Barcode expiry check at issue.",owner:"A. Cruz",due:day(-30),status:"Effectiveness check",echeck:day(14),evid:""}];
 const TYPES=["Internal","External","Supplier","Regulatory","Customer"];
-let data=[],edit=null,stage="",tab="";
+let data=[],edit=null,viewId=null,stage="",tab="";
 try{const r=localStorage.getItem(KEY);data=r?JSON.parse(r):seed()}catch(e){data=seed()}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}if(window.mhcCapaSync)window.mhcCapaSync.push()};
 const $=id=>document.getElementById(id);
@@ -224,21 +241,20 @@ function render(){
     (!q||[c.id,c.clause,c.finding,c.audit,c.owner,c.root,c.rc_man,c.rc_method,c.rc_machine,c.rc_materials,c.rc_env,c.rc_time].join(" ").toLowerCase().includes(q)))
     .sort((a,b)=>(a.status==="Closed")-(b.status==="Closed")||a.due.localeCompare(b.due));
   $("rows").innerHTML=list.length?list.map(c=>`<tr>
-    <td>${esc(c.id)}</td>
+    <td><strong>${esc(c.type)}</strong><small>${esc(c.audit)}</small></td>
+    <td style="white-space:nowrap">${esc(c.id)}</td>
     <td>${esc(c.clause||"—")}</td>
-    <td>${esc(c.finding)}${rcBadges(c)}<small>${esc(c.audit)} (${esc(c.type)})</small></td>
-    <td class="sev-${c.sev}">${c.sev}</td><td>${esc(c.owner)}</td>
-    <td class="${late(c)?"late":""}">${c.due}${late(c)?"<small class=late>Overdue</small>":""}</td>
-    <td><span class="tag s-${c.status}">${c.status}</span></td>
-    <td><span class="tag v-${(c.vstat||"Pending").split(" ")[0]}">${c.vstat||"Pending"}</span>${c.vby?`<small>${esc(c.vby)}, ${c.vdate}</small>`:""}</td>
-    <td style="white-space:nowrap"><button class="btn sm" data-e="${c.id}">Edit</button> <button class="btn sm dng" data-d="${c.id}">Delete</button></td></tr>`).join("")
-    :`<tr><td colspan="9" class="empty">No CAPAs match. Clear the filters or add a new CAPA.</td></tr>`;
+    <td>${esc(c.finding)}${rcBadges(c)}</td>
+    <td class="sev-${c.sev}">${c.sev}</td>
+    <td><span class="tag s-${c.status}">${c.status}</span>${late(c)?`<small class="late">Overdue (${c.due})</small>`:""}</td>
+    <td style="white-space:nowrap"><button class="btn sm pri" data-v="${c.id}">View</button> <button class="btn sm" data-e="${c.id}">Edit</button> <button class="btn sm dng" data-d="${c.id}">Delete</button></td></tr>`).join("")
+    :`<tr><td colspan="7" class="empty">No CAPAs match. Clear the filters or add a new CAPA.</td></tr>`;
   $("note").textContent=stage?`Showing ${stage}. Select it again to clear the filter.`:"Select a stage to filter. Changes sync automatically via Cloud Database across all devices.";
 }
 $("tabs").onclick=e=>{const b=e.target.closest(".tab");if(!b)return;tab=b.dataset.t;stage="";$("fa").value="";render()};
 $("pipe").onclick=e=>{const b=e.target.closest(".stage");if(!b)return;stage=stage===b.dataset.s?"":b.dataset.s;render()};
 ["q","fa","fs"].forEach(i=>$(i).oninput=render);
-$("rows").onclick=e=>{const b=e.target.closest("[data-e]"),d=e.target.closest("[data-d]");if(b)open(b.dataset.e);else if(d){const id=d.dataset.d;if(confirm(`Delete ${id}? This cannot be undone.`)){data=data.filter(x=>x.id!==id);save();render()}}};
+$("rows").onclick=e=>{const v=e.target.closest("[data-v]"),b=e.target.closest("[data-e]"),d=e.target.closest("[data-d]");if(v)openView(v.dataset.v);else if(b)open(b.dataset.e);else if(d){const id=d.dataset.d;if(confirm(`Delete ${id}? This cannot be undone.`)){data=data.filter(x=>x.id!==id);save();render()}}};
 $("add").onclick=()=>open(null);
 $("cancel").onclick=()=>$("dlg").close();
 
@@ -252,7 +268,7 @@ function renderSum(){
   $("stot").innerHTML=`<span><strong style="color:var(--open)">${T.Open}</strong> open</span><span><strong style="color:var(--prog)">${T.Ongoing}</strong> ongoing</span><span><strong style="color:var(--done)">${T.Closed}</strong> closed</span><span>${data.length} findings in ${Object.keys(a).length} audits</span>`;
   $("srows").innerHTML=Object.values(a).sort((x,y)=>y[k]-x[k]||x.audit.localeCompare(y.audit)).map(r=>`<tr><td>${esc(r.audit)}</td><td>${esc(r.type)}</td><td>${r.n}</td><td>${r.Open}</td><td>${r.Ongoing}</td><td>${r.Closed}</td><td class="${r.late?"late":""}">${r.late}</td><td><span class="bar" title="${Math.round(100*r.Closed/r.n)}% closed"><i style="width:${100*r.Closed/r.n}%"></i></span></td></tr>`).join("")||`<tr><td colspan="8" class="empty">No audits yet. Add a CAPA to start.</td></tr>`;
   const rk=s=>ORD[sortBy].indexOf(s);
-  $("frows").innerHTML=[...data].sort((x,y)=>rk(x.status)-rk(y.status)||x.due.localeCompare(y.due)).map(c=>`<tr><td>${esc(c.id)}</td><td>${esc(c.audit)}<small>${esc(c.type)}</small></td><td>${esc(c.clause||"—")}</td><td>${esc(c.finding)}${rcBadges(c)}</td><td class="sev-${c.sev}">${c.sev}</td><td class="${late(c)?"late":""}">${c.due}</td><td><span class="tag s-${c.status}">${c.status}</span></td><td><span class="tag v-${(c.vstat||"Pending").split(" ")[0]}">${c.vstat||"Pending"}</span></td><td style="white-space:nowrap"><button class="btn sm" data-e="${c.id}">Edit</button> <button class="btn sm dng" data-d="${c.id}">Delete</button></td></tr>`).join("")||`<tr><td colspan="9" class="empty">No findings yet.</td></tr>`;
+  $("frows").innerHTML=[...data].sort((x,y)=>rk(x.status)-rk(y.status)||x.due.localeCompare(y.due)).map(c=>`<tr><td><strong>${esc(c.type)}</strong><small>${esc(c.audit)}</small></td><td style="white-space:nowrap">${esc(c.id)}</td><td>${esc(c.clause||"—")}</td><td>${esc(c.finding)}${rcBadges(c)}</td><td class="sev-${c.sev}">${c.sev}</td><td><span class="tag s-${c.status}">${c.status}</span>${late(c)?`<small class="late">Overdue (${c.due})</small>`:""}</td><td style="white-space:nowrap"><button class="btn sm pri" data-v="${c.id}">View</button> <button class="btn sm" data-e="${c.id}">Edit</button> <button class="btn sm dng" data-d="${c.id}">Delete</button></td></tr>`).join("")||`<tr><td colspan="7" class="empty">No findings yet.</td></tr>`;
 }
 $("ss").onchange=()=>{sortBy=$("ss").value;renderSum()};
 let who="",mstage="";
@@ -261,13 +277,13 @@ function renderMine(){
   const people=[...new Set(data.map(c=>(c.owner||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
   if(!people.includes(who))who="";
   $("who").innerHTML='<option value="">Choose your name</option>'+people.map(p=>`<option ${p===who?"selected":""}>${esc(p)}</option>`).join("");
-  if(!who){$("mpipe").innerHTML="";$("mflags").innerHTML="";$("mrows").innerHTML=`<tr><td colspan="9" class="empty">Choose your name to see the findings you are responsible for.</td></tr>`;return}
+  if(!who){$("mpipe").innerHTML="";$("mflags").innerHTML="";$("mrows").innerHTML=`<tr><td colspan="7" class="empty">Choose your name to see the findings you are responsible for.</td></tr>`;return}
   const L=data.filter(c=>(c.owner||"").trim()===who);
   $("mpipe").innerHTML=STAGES.map(([s,c])=>`<button class="stage" style="--c:var(${c})" data-s="${s}" aria-pressed="${mstage===s}"><b>${L.filter(x=>x.status===s).length}</b><span>${s}</span></button>`).join("");
   const od=L.filter(late).length,soon=L.filter(c=>c.status!=="Closed"&&c.due>=today&&c.due<=day(7)).length;
   $("mflags").innerHTML=`<span><strong>${od}</strong> overdue</span><span><strong style="color:var(--prog)">${soon}</strong> due within 7 days</span><span>${L.length} findings for ${esc(who)}</span>`;
   const list=L.filter(c=>!mstage||c.status===mstage).sort((a,b)=>(a.status==="Closed")-(b.status==="Closed")||a.due.localeCompare(b.due));
-  $("mrows").innerHTML=list.map(c=>`<tr><td>${esc(c.id)}</td><td>${esc(c.audit)}<small>${esc(c.type)}</small></td><td>${esc(c.clause||"—")}</td><td>${esc(c.finding)}${rcBadges(c)}</td><td class="sev-${c.sev}">${c.sev}</td><td class="${late(c)?"late":""}">${c.due}${late(c)?"<small class=late>Overdue</small>":""}</td><td><span class="tag s-${c.status}">${c.status}</span></td><td><span class="tag v-${(c.vstat||"Pending").split(" ")[0]}">${c.vstat||"Pending"}</span></td><td><button class="btn sm" data-e="${c.id}">Edit</button></td></tr>`).join("")||`<tr><td colspan="9" class="empty">No findings in this stage.</td></tr>`;
+  $("mrows").innerHTML=list.map(c=>`<tr><td><strong>${esc(c.type)}</strong><small>${esc(c.audit)}</small></td><td style="white-space:nowrap">${esc(c.id)}</td><td>${esc(c.clause||"—")}</td><td>${esc(c.finding)}${rcBadges(c)}</td><td class="sev-${c.sev}">${c.sev}</td><td><span class="tag s-${c.status}">${c.status}</span>${late(c)?`<small class="late">Overdue (${c.due})</small>`:""}</td><td style="white-space:nowrap"><button class="btn sm pri" data-v="${c.id}">View</button> <button class="btn sm" data-e="${c.id}">Edit</button></td></tr>`).join("")||`<tr><td colspan="7" class="empty">No findings in this stage.</td></tr>`;
 }
 $("who").onchange=()=>{who=$("who").value;mstage="";try{localStorage.setItem("capa-who",who)}catch(e){}renderMine()};
 $("mpipe").onclick=e=>{const b=e.target.closest(".stage");if(!b)return;mstage=mstage===b.dataset.s?"":b.dataset.s;renderMine()};
@@ -318,6 +334,46 @@ $("dl").onclick=async()=>{
   }catch(e){if(e&&e.code==="declined")return;alert("Could not save the file: "+((e&&e.message)||"unknown error"));return}
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=name;a.click();
 };
+function openView(id){
+  const c=data.find(x=>x.id===id);if(!c)return;
+  viewId=id;
+  $("vt").textContent=`${c.id} — ${c.audit||"CAPA Details"}`;
+  $("vsub").textContent=`${c.type||"—"} Audit • Audit Date: ${c.adate||"—"} • Clause #: ${c.clause||"—"} • Doc Ref: ${doc.code} Rev. ${pad(latest().rev)}`;
+  const vbox=(lbl,val,cls="")=>`<div class="v-box ${cls}"><div class="v-lbl">${lbl}</div><div class="v-val">${val}</div></div>`;
+  $("vbody").innerHTML=`
+    <div class="v-grid">
+      ${vbox("Severity",`<span class="sev-${c.sev}">${esc(c.sev)}</span>`)}
+      ${vbox("Status",`<span class="tag s-${c.status}">${esc(c.status)}</span>`)}
+      ${vbox("Due Date",`<span class="${late(c)?"late":""}">${esc(c.due||"—")}${late(c)?" (Overdue)":""}</span>`)}
+      ${vbox("Clause #",esc(c.clause||"—"))}
+      ${vbox("Finding",esc(c.finding||"—"),"full")}
+    </div>
+    <div class="vh" style="margin:8px 0 8px">Root Cause Analysis</div>
+    <div class="v-grid">
+      ${RC_FIELDS.map(([lbl,k])=>vbox(lbl,esc(c[k]||"—"))).join("")}
+      ${vbox("Root cause summary / other notes",esc(c.root||"—"),"full")}
+    </div>
+    <div class="vh" style="margin:8px 0 8px">Corrective &amp; Preventive Action</div>
+    <div class="v-grid">
+      ${vbox("Corrective action",esc(c.corr||"—"),"full")}
+      ${vbox("Preventive action",esc(c.prev||"—"),"full")}
+    </div>
+    <div class="vh" style="margin:8px 0 8px">Person Responsible &amp; Effectiveness</div>
+    <div class="v-grid">
+      ${vbox("Person responsible",esc(c.owner||"—"))}
+      ${vbox("Effectiveness check date",esc(c.echeck||"—"))}
+      ${vbox("Effectiveness evidence",esc(c.evid||"—"),"full")}
+    </div>
+    <div class="vh" style="margin:8px 0 8px">Verification</div>
+    <div class="v-grid" style="margin-bottom:0">
+      ${vbox("Verification status",`<span class="tag v-${(c.vstat||"Pending").split(" ")[0]}">${esc(c.vstat||"Pending")}</span>`)}
+      ${vbox("Verification date",esc(c.vdate||"—"))}
+      ${vbox("Verified by",`<span class="v-sig">${esc(c.vby||"—")}</span>`,"full")}
+    </div>`;
+  $("vdlg").showModal();
+}
+$("vclose").onclick=()=>$("vdlg").close();
+$("vedit").onclick=()=>{$("vdlg").close();if(viewId)open(viewId)};
 function open(id){
   edit=id;const f=$("f"),c=id?data.find(x=>x.id===id):{status:"Open",sev:"Major",type:TYPES.includes(tab)?tab:"Internal",due:day(30)};
   f.reset();for(const k in c)if(f.elements[k])f.elements[k].value=c[k];
@@ -337,7 +393,7 @@ window.mhcCapaApplyCloud=payload=>{
   if(!payload||typeof payload!=="object")return;
   if(Array.isArray(payload.capas))data=payload.capas;
   if(payload.doc&&payload.doc.code&&Array.isArray(payload.doc.revs))doc=payload.doc;
-  const dlgOpen=($("dlg")&&$("dlg").open)||($("ddlg")&&$("ddlg").open);
+  const dlgOpen=($("dlg")&&$("dlg").open)||($("ddlg")&&$("ddlg").open)||($("vdlg")&&$("vdlg").open);
   if(!dlgOpen)render();
 };
 render();
