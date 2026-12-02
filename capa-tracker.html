@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>May Harvest Corporation - CAPA Tracker</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@600&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{--bg:#f3f5f4;--card:#fff;--ink:#17211f;--mut:#5d6b67;--line:#d5dcd9;--acc:#0f5c4d;--accfg:#fff;
 --open:#b4492b;--prog:#b07d12;--eff:#2f5fa8;--done:#2e7d52;--bad:#b3261e;box-sizing:border-box;
@@ -61,6 +62,7 @@ textarea{min-height:64px;resize:vertical}
 .acts{display:flex;gap:8px;justify-content:space-between;margin-top:16px}
 @media(max-width:600px){.pipe{grid-template-columns:1fr 1fr}.stage:nth-child(2){border-right:0}.stage:nth-child(-n+2){border-bottom:1px solid var(--line)}.grid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{.tabs,.tools,header button,#mhcCloudBadge,dialog,th:last-child,td:last-child{display:none!important}body{background:#fff}main{max-width:none;padding:0}}
 </style>
 </head>
 <body>
@@ -74,7 +76,9 @@ textarea{min-height:64px;resize:vertical}
     <div class="docref" id="docref"></div>
   </div>
   </div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap">
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <button class="btn" id="syncBadge" title="Sync now with Cloud Database">🔄 Connecting...</button>
+    <button class="btn" id="prt" onclick="window.print()">Print</button>
     <button class="btn" id="dl">Download all (CSV)</button>
     <button class="btn" id="doc">Document control</button>
     <button class="btn pri" id="add">New CAPA</button>
@@ -107,7 +111,6 @@ textarea{min-height:64px;resize:vertical}
   <h2 class="sec">All findings</h2>
   <div class="wrap"><table><thead><tr><th>ID</th><th>Audit</th><th>Finding</th><th>Severity</th><th>Due</th><th>Status</th><th>Verification</th><th></th></tr></thead><tbody id="frows"></tbody></table></div>
 </section>
-</main>
 
 <section id="mine" hidden>
   <div class="tools"><label style="display:flex;gap:8px;align-items:center">I am<select id="who" style="margin:0;width:auto;min-width:200px"></select></label></div>
@@ -115,6 +118,7 @@ textarea{min-height:64px;resize:vertical}
   <div class="flags" id="mflags"></div>
   <div class="wrap"><table><thead><tr><th>ID</th><th>Audit</th><th>Finding</th><th>Severity</th><th>Due</th><th>Status</th><th>Verification</th><th></th></tr></thead><tbody id="mrows"></tbody></table></div>
 </section>
+</main>
 
 <dialog id="ddlg">
   <form id="df" onsubmit="return false">
@@ -182,7 +186,7 @@ const seed=()=>[
 const TYPES=["Internal","External","Supplier","Regulatory","Customer"];
 let data=[],edit=null,stage="",tab="";
 try{const r=localStorage.getItem(KEY);data=r?JSON.parse(r):seed()}catch(e){data=seed()}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}if(window.mhcCapaSync)window.mhcCapaSync.push()};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const today=day(0);
@@ -215,7 +219,7 @@ function render(){
     <td><span class="tag v-${(c.vstat||"Pending").split(" ")[0]}">${c.vstat||"Pending"}</span>${c.vby?`<small>${esc(c.vby)}, ${c.vdate}</small>`:""}</td>
     <td style="white-space:nowrap"><button class="btn sm" data-e="${c.id}">Edit</button> <button class="btn sm dng" data-d="${c.id}">Delete</button></td></tr>`).join("")
     :`<tr><td colspan="8" class="empty">No CAPAs match. Clear the filters or add a new CAPA.</td></tr>`;
-  $("note").textContent=stage?`Showing ${stage}. Select it again to clear the filter.`:"Select a stage to filter. Data is saved in this browser only.";
+  $("note").textContent=stage?`Showing ${stage}. Select it again to clear the filter.`:"Select a stage to filter. Changes sync automatically via Cloud Database across all devices.";
 }
 $("tabs").onclick=e=>{const b=e.target.closest(".tab");if(!b)return;tab=b.dataset.t;stage="";$("fa").value="";render()};
 $("pipe").onclick=e=>{const b=e.target.closest(".stage");if(!b)return;stage=stage===b.dataset.s?"":b.dataset.s;render()};
@@ -259,7 +263,7 @@ const DKEY="capa-doc-v1";
 let doc=null;
 try{const r=localStorage.getItem(DKEY);doc=r?JSON.parse(r):null}catch(e){}
 if(!doc)doc={code:"QF-CAPA-001",title:"CAPA Register",revs:[{rev:0,revDate:day(0),effDate:day(0),change:"Initial release",by:""}]};
-const dsave=()=>{try{localStorage.setItem(DKEY,JSON.stringify(doc))}catch(e){}};
+const dsave=()=>{try{localStorage.setItem(DKEY,JSON.stringify(doc))}catch(e){}if(window.mhcCapaSync)window.mhcCapaSync.push()};
 const latest=()=>doc.revs.reduce((a,b)=>b.rev>a.rev?b:a);
 const pad=n=>String(n).padStart(2,"0");
 const curTxt=()=>{const L=latest();return `Current: ${doc.code} Rev. ${pad(L.rev)}, effective ${L.effDate||"n/a"}, revised ${L.revDate||"n/a"}.`};
@@ -314,7 +318,16 @@ $("f").onsubmit=e=>{
   save();render();
 };
 $("del").onclick=()=>{if(confirm(`Delete ${edit}? This cannot be undone.`)){data=data.filter(x=>x.id!==edit);save();$("dlg").close();render()}};
+$("syncBadge").onclick=()=>{if(window.mhcCapaSync)window.mhcCapaSync.pull(false)};
+window.mhcCapaApplyCloud=payload=>{
+  if(!payload||typeof payload!=="object")return;
+  if(Array.isArray(payload.capas))data=payload.capas;
+  if(payload.doc&&payload.doc.code&&Array.isArray(payload.doc.revs))doc=payload.doc;
+  const dlgOpen=($("dlg")&&$("dlg").open)||($("ddlg")&&$("ddlg").open);
+  if(!dlgOpen)render();
+};
 render();
 </script>
+<script src="cloud-sync.js"></script>
 </body>
 </html>

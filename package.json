@@ -1,0 +1,15 @@
+{
+  "name": "mhc-capa-tracker",
+  "version": "1.0.0",
+  "description": "May Harvest Corporation - CAPA Tracker with Supabase Real-Time Cloud Sync & Cloudflare Workers Deployment",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --check server.js && node --check cloud-sync.js"
+  },
+  "author": "May Harvest Corporation",
+  "license": "ISC",
+  "engines": {
+    "node": ">=16.0.0"
+  }
+}
