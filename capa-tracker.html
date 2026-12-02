@@ -177,11 +177,11 @@ textarea.rc-ta{min-height:52px}
       <label>Due date<input type="date" name="due" required></label>
       <label>Status<select name="status"><option>Open</option><option>In progress</option><option>Effectiveness check</option><option>Closed</option></select></label>
       <label>Effectiveness check date<input type="date" name="echeck"></label>
-      <label class="full">Effectiveness evidence<textarea name="evid" placeholder="Required before closing"></textarea></label>
-      <div class="full vh">Verification (by someone other than the owner)</div>
-      <label>Verification status<select name="vstat"><option>Pending</option><option>Verified (effective)</option><option>Not effective</option></select></label>
+      <label class="full">Effectiveness evidence<textarea name="evid" placeholder="Optional — can be added during effectiveness check / verification"></textarea></label>
+      <div class="full vh">Verification (optional — can be filled later, e.g., end of year)</div>
+      <label>Verification status<select name="vstat"><option value="Pending">Pending (Not yet verified)</option><option>Verified (effective)</option><option>Not effective</option></select></label>
       <label>Verification date<input type="date" name="vdate"></label>
-      <label class="full">Verified by (signature: type full name)<input name="vby" placeholder="Full name of verifier"></label>
+      <label class="full">Verified by (signature: type full name)<input name="vby" placeholder="Optional — full name of verifier (when verified)"></label>
     </div>
     <p class="late" id="err" role="alert" hidden></p>
     <div class="acts">
@@ -381,7 +381,7 @@ function open(id){
 }
 $("f").onsubmit=e=>{
   const f=$("f"),o={};[...f.elements].forEach(x=>{if(x.name)o[x.name]=x.value.trim()});
-  const bad=(o.vstat!=="Pending"&&(!o.vby||!o.vdate))?"Add the verifier’s name and date to record a verification.":o.status==="Closed"&&!o.evid?"Add effectiveness evidence before closing this CAPA.":o.status==="Closed"&&o.vstat!=="Verified (effective)"?"To close, set verification status to Verified (effective).":"";
+  const bad=(o.vstat&&o.vstat!=="Pending"&&!o.vby)?"Add the verifier’s name when recording a verification (or leave status as Pending).":"";
   if(bad){e.preventDefault();$("err").textContent=bad;$("err").hidden=false;return}
   if(edit){Object.assign(data.find(x=>x.id===edit),o)}
   else{const n=Math.max(0,...data.map(x=>+x.id.replace(/\D/g,"")))+1;data.push({id:"CAPA-"+String(n).padStart(3,"0"),...o})}
