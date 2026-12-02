@@ -174,8 +174,8 @@ textarea.rc-ta{min-height:52px}
       <label class="full">Root cause summary / other notes<textarea name="root" placeholder="Overall root cause summary (optional if specified above)"></textarea></label>
       <label class="full">Corrective action (fix the problem)<textarea name="corr"></textarea></label>
       <label class="full">Preventive action (stop it recurring)<textarea name="prev"></textarea></label>
-      <label>Person responsible<input name="owner" required list="ppl" placeholder="Full name"></label><datalist id="ppl"></datalist>
-      <label>Due date<input type="date" name="due" required></label>
+      <label class="full">Person responsible<input name="owner" required list="ppl" placeholder="Full name"></label><datalist id="ppl"></datalist>
+      <label class="full">Target Completion Date / Completion Date<textarea class="rc-ta" name="due" required placeholder="Manual entry — e.g. 2026-12-31 or per corrective action (1. Dec 15, 2026 / 2. Jan 10, 2027)"></textarea></label>
       <label>Status<select name="status"><option>Open</option><option>In progress</option><option>Effectiveness check</option><option>Closed</option></select></label>
       <label>Effectiveness check date<input type="date" name="echeck"></label>
       <label class="full">Effectiveness evidence<textarea name="evid" placeholder="Optional — can be added during effectiveness check / verification"></textarea></label>
@@ -221,7 +221,9 @@ const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&g
 const RC_FIELDS=[["MAN","rc_man"],["METHOD","rc_method"],["MACHINE","rc_machine"],["MATERIALS","rc_materials"],["ENVIRONMENT","rc_env"],["TIME","rc_time"]];
 const rcBadges=c=>{const hit=RC_FIELDS.filter(([,k])=>c[k]&&String(c[k]).trim());return hit.length?`<div class="rc-chips">${hit.map(([l,k])=>`<span class="rc-chip" title="${esc(l)}: ${esc(c[k])}">${l}</span>`).join("")}</div>`:""};
 const today=day(0);
-const late=c=>c.status!=="Closed"&&c.due&&c.due<today;
+const dueIso=s=>{if(!s)return"";const str=String(s),found=[];for(const m of str.matchAll(/\b(20\d{2})-(\d{1,2})-(\d{1,2})\b/g))found.push(`${m[1]}-${m[2].padStart(2,"0")}-${m[3].padStart(2,"0")}`);for(const m of str.matchAll(/\b(\d{1,2})\/(\d{1,2})\/(20\d{2})\b/g))found.push(`${m[3]}-${m[1].padStart(2,"0")}-${m[2].padStart(2,"0")}`);for(const m of str.matchAll(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2}),?\s+(20\d{2})\b/gi)){const d=new Date(`${m[1]} ${m[2]}, ${m[3]}`);if(!isNaN(d))found.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`);}return found.length?found.sort().pop():""};
+const late=c=>{const d=dueIso(c.due);return c.status!=="Closed"&&!!d&&d<today};
+const dueSoon=c=>{const d=dueIso(c.due);return c.status!=="Closed"&&!!d&&d>=today&&d<=day(7)};
 
 function render(){
   $("ppl").innerHTML=[...new Set(data.map(c=>c.owner))].filter(Boolean).sort().map(p=>`<option value="${esc(p)}">`).join("");
@@ -235,19 +237,19 @@ function render(){
   const audits=[...new Set(D.map(c=>c.audit))].sort();
   $("fa").innerHTML='<option value="">All audits</option>'+audits.map(a=>`<option ${a===fa?"selected":""}>${esc(a)}</option>`).join("");
   $("pipe").innerHTML=STAGES.map(([s,c])=>`<button class="stage" style="--c:var(${c})" data-s="${s}" aria-pressed="${stage===s}"><b>${D.filter(x=>x.status===s).length}</b><span>${s}</span></button>`).join("");
-  const od=D.filter(late).length,soon=D.filter(c=>c.status!=="Closed"&&c.due>=today&&c.due<=day(7)).length,
+  const od=D.filter(late).length,soon=D.filter(dueSoon).length,
         crit=D.filter(c=>c.status!=="Closed"&&c.sev==="Critical").length;
   $("flags").innerHTML=`<span><strong>${od}</strong> overdue</span><span><strong style="color:var(--prog)">${soon}</strong> due within 7 days</span><span><strong>${crit}</strong> critical still open</span><span>${D.length} total</span>`;
   const list=D.filter(c=>(!stage||c.status===stage)&&(!fa||c.audit===fa)&&(!fs||c.sev===fs)&&
     (!q||[c.id,c.clause,c.finding,c.correction,c.audit,c.owner,c.root,c.rc_man,c.rc_method,c.rc_machine,c.rc_materials,c.rc_env,c.rc_time].join(" ").toLowerCase().includes(q)))
-    .sort((a,b)=>(a.status==="Closed")-(b.status==="Closed")||a.due.localeCompare(b.due));
+    .sort((a,b)=>(a.status==="Closed")-(b.status==="Closed")||(dueIso(a.due)||a.due||"").localeCompare(dueIso(b.due)||b.due||""));
   $("rows").innerHTML=list.length?list.map(c=>`<tr>
     <td><strong>${esc(c.type)}</strong><small>${esc(c.audit)}</small></td>
     <td style="white-space:nowrap">${esc(c.id)}</td>
     <td>${esc(c.clause||"—")}</td>
     <td>${esc(c.finding)}${rcBadges(c)}</td>
     <td class="sev-${c.sev}">${c.sev}</td>
-    <td><span class="tag s-${c.status}">${c.status}</span>${late(c)?`<small class="late">Overdue (${c.due})</small>`:""}</td>
+    <td><span class="tag s-${c.status}">${c.status}</span>${late(c)?`<small class="late">Overdue (${esc(dueIso(c.due))})</small>`:""}</td>
     <td style="white-space:nowrap"><button class="btn sm pri" data-v="${c.id}">View</button> <button class="btn sm" data-e="${c.id}">Edit</button> <button class="btn sm dng" data-d="${c.id}">Delete</button></td></tr>`).join("")
     :`<tr><td colspan="7" class="empty">No CAPAs match. Clear the filters or add a new CAPA.</td></tr>`;
   $("note").textContent=stage?`Showing ${stage}. Select it again to clear the filter.`:"Select a stage to filter. Changes sync automatically via Cloud Database across all devices.";
@@ -269,7 +271,7 @@ function renderSum(){
   $("stot").innerHTML=`<span><strong style="color:var(--open)">${T.Open}</strong> open</span><span><strong style="color:var(--prog)">${T.Ongoing}</strong> ongoing</span><span><strong style="color:var(--done)">${T.Closed}</strong> closed</span><span>${data.length} findings in ${Object.keys(a).length} audits</span>`;
   $("srows").innerHTML=Object.values(a).sort((x,y)=>y[k]-x[k]||x.audit.localeCompare(y.audit)).map(r=>`<tr><td>${esc(r.audit)}</td><td>${esc(r.type)}</td><td>${r.n}</td><td>${r.Open}</td><td>${r.Ongoing}</td><td>${r.Closed}</td><td class="${r.late?"late":""}">${r.late}</td><td><span class="bar" title="${Math.round(100*r.Closed/r.n)}% closed"><i style="width:${100*r.Closed/r.n}%"></i></span></td></tr>`).join("")||`<tr><td colspan="8" class="empty">No audits yet. Add a CAPA to start.</td></tr>`;
   const rk=s=>ORD[sortBy].indexOf(s);
-  $("frows").innerHTML=[...data].sort((x,y)=>rk(x.status)-rk(y.status)||x.due.localeCompare(y.due)).map(c=>`<tr><td><strong>${esc(c.type)}</strong><small>${esc(c.audit)}</small></td><td style="white-space:nowrap">${esc(c.id)}</td><td>${esc(c.clause||"—")}</td><td>${esc(c.finding)}${rcBadges(c)}</td><td class="sev-${c.sev}">${c.sev}</td><td><span class="tag s-${c.status}">${c.status}</span>${late(c)?`<small class="late">Overdue (${c.due})</small>`:""}</td><td style="white-space:nowrap"><button class="btn sm pri" data-v="${c.id}">View</button> <button class="btn sm" data-e="${c.id}">Edit</button> <button class="btn sm dng" data-d="${c.id}">Delete</button></td></tr>`).join("")||`<tr><td colspan="7" class="empty">No findings yet.</td></tr>`;
+  $("frows").innerHTML=[...data].sort((x,y)=>rk(x.status)-rk(y.status)||(dueIso(x.due)||x.due||"").localeCompare(dueIso(y.due)||y.due||"")).map(c=>`<tr><td><strong>${esc(c.type)}</strong><small>${esc(c.audit)}</small></td><td style="white-space:nowrap">${esc(c.id)}</td><td>${esc(c.clause||"—")}</td><td>${esc(c.finding)}${rcBadges(c)}</td><td class="sev-${c.sev}">${c.sev}</td><td><span class="tag s-${c.status}">${c.status}</span>${late(c)?`<small class="late">Overdue (${esc(dueIso(c.due))})</small>`:""}</td><td style="white-space:nowrap"><button class="btn sm pri" data-v="${c.id}">View</button> <button class="btn sm" data-e="${c.id}">Edit</button> <button class="btn sm dng" data-d="${c.id}">Delete</button></td></tr>`).join("")||`<tr><td colspan="7" class="empty">No findings yet.</td></tr>`;
 }
 $("ss").onchange=()=>{sortBy=$("ss").value;renderSum()};
 let who="",mstage="";
@@ -281,10 +283,10 @@ function renderMine(){
   if(!who){$("mpipe").innerHTML="";$("mflags").innerHTML="";$("mrows").innerHTML=`<tr><td colspan="7" class="empty">Choose your name to see the findings you are responsible for.</td></tr>`;return}
   const L=data.filter(c=>(c.owner||"").trim()===who);
   $("mpipe").innerHTML=STAGES.map(([s,c])=>`<button class="stage" style="--c:var(${c})" data-s="${s}" aria-pressed="${mstage===s}"><b>${L.filter(x=>x.status===s).length}</b><span>${s}</span></button>`).join("");
-  const od=L.filter(late).length,soon=L.filter(c=>c.status!=="Closed"&&c.due>=today&&c.due<=day(7)).length;
+  const od=L.filter(late).length,soon=L.filter(dueSoon).length;
   $("mflags").innerHTML=`<span><strong>${od}</strong> overdue</span><span><strong style="color:var(--prog)">${soon}</strong> due within 7 days</span><span>${L.length} findings for ${esc(who)}</span>`;
-  const list=L.filter(c=>!mstage||c.status===mstage).sort((a,b)=>(a.status==="Closed")-(b.status==="Closed")||a.due.localeCompare(b.due));
-  $("mrows").innerHTML=list.map(c=>`<tr><td><strong>${esc(c.type)}</strong><small>${esc(c.audit)}</small></td><td style="white-space:nowrap">${esc(c.id)}</td><td>${esc(c.clause||"—")}</td><td>${esc(c.finding)}${rcBadges(c)}</td><td class="sev-${c.sev}">${c.sev}</td><td><span class="tag s-${c.status}">${c.status}</span>${late(c)?`<small class="late">Overdue (${c.due})</small>`:""}</td><td style="white-space:nowrap"><button class="btn sm pri" data-v="${c.id}">View</button> <button class="btn sm" data-e="${c.id}">Edit</button></td></tr>`).join("")||`<tr><td colspan="7" class="empty">No findings in this stage.</td></tr>`;
+  const list=L.filter(c=>!mstage||c.status===mstage).sort((a,b)=>(a.status==="Closed")-(b.status==="Closed")||(dueIso(a.due)||a.due||"").localeCompare(dueIso(b.due)||b.due||""));
+  $("mrows").innerHTML=list.map(c=>`<tr><td><strong>${esc(c.type)}</strong><small>${esc(c.audit)}</small></td><td style="white-space:nowrap">${esc(c.id)}</td><td>${esc(c.clause||"—")}</td><td>${esc(c.finding)}${rcBadges(c)}</td><td class="sev-${c.sev}">${c.sev}</td><td><span class="tag s-${c.status}">${c.status}</span>${late(c)?`<small class="late">Overdue (${esc(dueIso(c.due))})</small>`:""}</td><td style="white-space:nowrap"><button class="btn sm pri" data-v="${c.id}">View</button> <button class="btn sm" data-e="${c.id}">Edit</button></td></tr>`).join("")||`<tr><td colspan="7" class="empty">No findings in this stage.</td></tr>`;
 }
 $("who").onchange=()=>{who=$("who").value;mstage="";try{localStorage.setItem("capa-who",who)}catch(e){}renderMine()};
 $("mpipe").onclick=e=>{const b=e.target.closest(".stage");if(!b)return;mstage=mstage===b.dataset.s?"":b.dataset.s;renderMine()};
@@ -321,7 +323,7 @@ $("dadd").onclick=()=>{
   dsave();renderDoc();fillDoc();
 };
 $("dhist").onclick=e=>{const b=e.target.closest("[data-rm]");if(!b)return;const n=+b.dataset.rm;if(confirm(`Remove revision ${pad(n)}? The code goes back to the previous revision.`)){doc.revs=doc.revs.filter(r=>r.rev!==n);dsave();renderDoc();fillDoc()}};
-const CSVCOLS=[["ID","id"],["Audit","audit"],["Audit type","type"],["Audit date","adate"],["Clause #","clause"],["Severity","sev"],["Finding","finding"],["Correction","correction"],["Root cause - MAN","rc_man"],["Root cause - METHOD","rc_method"],["Root cause - MACHINE","rc_machine"],["Root cause - MATERIALS","rc_materials"],["Root cause - ENVIRONMENT","rc_env"],["Root cause - TIME","rc_time"],["Root cause (Summary)","root"],["Corrective action","corr"],["Preventive action","prev"],["Person responsible","owner"],["Due date","due"],["Status","status"],["Overdue",c=>late(c)?"Yes":"No"],["Effectiveness check date","echeck"],["Effectiveness evidence","evid"],["Verification status",c=>c.vstat||"Pending"],["Verification date","vdate"],["Verified by","vby"],["Document code",()=>doc.code],["Document revision",()=>pad(latest().rev)],["Downloaded on",()=>day(0)]];
+const CSVCOLS=[["ID","id"],["Audit","audit"],["Audit type","type"],["Audit date","adate"],["Clause #","clause"],["Severity","sev"],["Finding","finding"],["Correction","correction"],["Root cause - MAN","rc_man"],["Root cause - METHOD","rc_method"],["Root cause - MACHINE","rc_machine"],["Root cause - MATERIALS","rc_materials"],["Root cause - ENVIRONMENT","rc_env"],["Root cause - TIME","rc_time"],["Root cause (Summary)","root"],["Corrective action","corr"],["Preventive action","prev"],["Person responsible","owner"],["Target Completion Date / Completion Date","due"],["Status","status"],["Overdue",c=>late(c)?"Yes":"No"],["Effectiveness check date","echeck"],["Effectiveness evidence","evid"],["Verification status",c=>c.vstat||"Pending"],["Verification date","vdate"],["Verified by","vby"],["Document code",()=>doc.code],["Document revision",()=>pad(latest().rev)],["Downloaded on",()=>day(0)]];
 const cell=v=>{let s=String(v==null?"":v);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
 function buildCsv(){
   const rows=[CSVCOLS.map(c=>cell(c[0])).join(","),...data.map(r=>CSVCOLS.map(c=>cell(typeof c[1]==="function"?c[1](r):r[c[1]])).join(","))];
@@ -345,8 +347,8 @@ function openView(id){
     <div class="v-grid">
       ${vbox("Severity",`<span class="sev-${c.sev}">${esc(c.sev)}</span>`)}
       ${vbox("Status",`<span class="tag s-${c.status}">${esc(c.status)}</span>`)}
-      ${vbox("Due Date",`<span class="${late(c)?"late":""}">${esc(c.due||"—")}${late(c)?" (Overdue)":""}</span>`)}
-      ${vbox("Clause #",esc(c.clause||"—"))}
+      ${vbox("Clause #",esc(c.clause||"—"),"full")}
+      ${vbox("Target Completion Date / Completion Date",`<span class="${late(c)?"late":""}">${esc(c.due||"—")}${late(c)?" (Overdue)":""}</span>`,"full")}
       ${vbox("Finding",esc(c.finding||"—"),"full")}
       ${vbox("Correction (Immediate Action)",esc(c.correction||"—"),"full")}
     </div>
@@ -377,7 +379,7 @@ function openView(id){
 $("vclose").onclick=()=>$("vdlg").close();
 $("vedit").onclick=()=>{$("vdlg").close();if(viewId)open(viewId)};
 function open(id){
-  edit=id;const f=$("f"),c=id?data.find(x=>x.id===id):{status:"Open",sev:"Major",type:TYPES.includes(tab)?tab:"Internal",due:day(30)};
+  edit=id;const f=$("f"),c=id?data.find(x=>x.id===id):{status:"Open",sev:"Major",type:TYPES.includes(tab)?tab:"Internal",due:""};
   f.reset();for(const k in c)if(f.elements[k])f.elements[k].value=c[k];
   $("dt").textContent=id?`Edit ${id}`:"New CAPA";$("del").hidden=!id;$("err").hidden=true;$("dlg").showModal();
 }
